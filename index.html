@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>만능 퀴즈 메이커 · RAG</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --primary:#0D9488;
+    --primary-light:#CCFBF1;
+    --grad:linear-gradient(135deg,#FF7A59,#7C5CFF);
+    --bg:#FAFAF9;
+    --surface:#FFFFFF;
+    --border:#E2E8F0;
+    --text:#0F172A;
+    --muted:#475569;
+    --success:#16A34A;
+    --danger:#DC2626;
+    --warning-bg:#FEF3C7;
+    --warning-text:#92400E;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Pretendard','Inter',-apple-system,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    line-height:1.6;
+  }
+  .container{max-width:1200px;margin:0 auto;padding:24px;}
+  header.app-header{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:16px 24px;background:var(--surface);border-bottom:1px solid var(--border);
+  }
+  header.app-header h1{font-size:20px;font-weight:700;margin:0;}
+  .header-actions{display:flex;gap:8px;align-items:center;}
+  button{font-family:inherit;font-size:15px;cursor:pointer;transition:background-color .2s ease,border-color .2s ease,box-shadow .2s ease;}
+  button:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-primary{
+    background:var(--grad);color:#fff;border:none;border-radius:12px;padding:12px 24px;font-weight:600;min-height:44px;
+  }
+  .btn-primary:hover:not(:disabled){box-shadow:0 4px 14px rgba(124,92,255,.35);}
+  .btn-secondary{
+    background:#fff;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px 20px;min-height:44px;
+  }
+  .btn-secondary:hover:not(:disabled){border-color:var(--primary);color:var(--primary);}
+  .btn-ghost{background:none;border:none;color:var(--muted);padding:8px 12px;border-radius:8px;}
+  .btn-ghost:hover{color:var(--primary);background:var(--primary-light);}
+  .btn-danger{background:#fff;border:1px solid var(--danger);color:var(--danger);border-radius:10px;padding:8px 14px;}
+  a,button{outline-offset:2px;}
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible{
+    outline:2px solid var(--primary);outline-offset:2px;
+  }
+  .badge{display:inline-flex;align-items:center;background:var(--primary-light);color:var(--primary);
+    border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;}
+  .badge-warning{background:var(--warning-bg);color:var(--warning-text);}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;
+    box-shadow:0 1px 3px rgba(15,23,42,.06);}
+  input[type=text], input[type=password], input[type=number], textarea, select{
+    height:40px;border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:16px;
+    width:100%;font-family:inherit;color:var(--text);background:#fff;
+  }
+  textarea{height:auto;min-height:200px;resize:vertical;}
+  input:focus, textarea:focus, select:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(13,148,136,.15);outline:none;}
+  label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px;}
+  .screen{display:none;}
+  .screen.active{display:block;}
+  .grid-2col{display:grid;grid-template-columns:60% 40%;gap:24px;}
+  @media (max-width:768px){.grid-2col{grid-template-columns:1fr;}}
+  .type-options{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;}
+  .type-chip{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:10px;padding:8px 12px;cursor:pointer;}
+  .type-chip input{width:auto;height:auto;}
+  .field{margin-bottom:16px;}
+  .question-card{margin-bottom:16px;}
+  .question-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .question-actions{display:flex;gap:6px;}
+  .icon-btn{background:none;border:1px solid var(--border);border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--muted);}
+  .icon-btn:hover{color:var(--primary);border-color:var(--primary);}
+  .choice-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .choice-row input[type=text]{flex:1;}
+  .modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:50;}
+  .modal-panel{background:#fff;border-radius:20px;max-width:420px;width:90%;padding:28px;box-shadow:0 20px 50px rgba(15,23,42,.2);}
+  .hidden{display:none !important;}
+  #solve-overlay{position:fixed;inset:0;background:var(--bg);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;}
+  .solve-card{max-width:640px;width:100%;background:#fff;border-radius:20px;padding:32px;box-shadow:0 10px 40px rgba(15,23,42,.15);}
+  .solve-progress{font-size:14px;color:var(--muted);margin-bottom:12px;}
+  .solve-prompt{font-size:22px;font-weight:700;margin-bottom:20px;}
+  .solve-choices{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;}
+  .solve-choice{border:1px solid var(--border);border-radius:10px;padding:12px 16px;}
+  .solve-choice.correct{border-color:var(--success);background:#F0FDF4;color:var(--success);font-weight:600;}
+  .solve-nav{display:flex;justify-content:space-between;gap:8px;margin-top:20px;}
+  #saved-panel{position:fixed;top:0;right:0;bottom:0;width:360px;max-width:90vw;background:#fff;
+    border-left:1px solid var(--border);box-shadow:-4px 0 20px rgba(15,23,42,.1);z-index:45;padding:20px;overflow-y:auto;}
+  .saved-item{border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px;}
+  .saved-item-title{font-weight:600;margin-bottom:4px;}
+  .saved-item-meta{font-size:12px;color:var(--muted);margin-bottom:8px;}
+  .banner{border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:16px;}
+  .banner-warning{background:var(--warning-bg);color:var(--warning-text);}
+  #print-area{display:none;}
+  @media print{
+    body *{visibility:hidden;}
+    #print-area, #print-area *{visibility:visible;}
+    #print-area{display:block;position:absolute;left:0;top:0;width:100%;}
+    .no-print{display:none !important;}
+    .answer-sheet{page-break-before:always;}
+    body{background:#fff;color:#000;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header no-print">
+  <h1>만능 퀴즈 메이커</h1>
+  <div class="header-actions">
+    <button class="btn-ghost" id="apikey-badge" data-testid="apikey-badge" aria-label="API 키 설정">API 키 미설정</button>
+    <button class="btn-ghost" id="saved-list-btn" data-testid="saved-list-btn" aria-label="저장된 퀴즈 목록 열기">저장된 퀴즈</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- Screen: 자료 입력 -->
+  <section class="screen" id="screen-input" data-testid="screen-input">
+    <div class="grid-2col">
+      <div class="card">
+        <div class="field">
+          <label for="source-textarea">자료 붙여넣기 또는 파일 업로드 (TXT, PDF)</label>
+          <textarea id="source-textarea" data-testid="source-textarea" placeholder="교과서 본문, 학습지 내용을 붙여넣으세요..."></textarea>
+        </div>
+        <div class="field">
+          <input type="file" id="file-upload-input" data-testid="file-upload-input" accept=".txt,.pdf" />
+        </div>
+      </div>
+      <div class="card">
+        <div class="field">
+          <label>문제 유형 (복수 선택)</label>
+          <div class="type-options">
+            <label class="type-chip"><input type="checkbox" data-testid="type-checkbox-mcq" value="mcq" checked /> 객관식</label>
+            <label class="type-chip"><input type="checkbox" data-testid="type-checkbox-ox" value="ox" checked /> OX</label>
+            <label class="type-chip"><input type="checkbox" data-testid="type-checkbox-short" value="short" /> 단답형</label>
+          </div>
+        </div>
+        <div class="field">
+          <label for="quiz-count-select">문제 개수</label>
+          <select id="quiz-count-select" data-testid="quiz-count-select">
+            <option value="3">3개</option>
+            <option value="5" selected>5개</option>
+            <option value="8">8개</option>
+            <option value="10">10개</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="quiz-difficulty-select">난이도</label>
+          <select id="quiz-difficulty-select" data-testid="quiz-difficulty-select">
+            <option value="easy">쉬움</option>
+            <option value="normal" selected>보통</option>
+            <option value="hard">어려움</option>
+          </select>
+        </div>
+        <button class="btn-primary" id="generate-btn" data-testid="generate-btn" style="width:100%">퀴즈 생성하기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screen: 퀴즈 편집 -->
+  <section class="screen" id="screen-edit" data-testid="screen-edit">
+    <div id="fallback-banner" class="banner banner-warning hidden" data-testid="fallback-banner">
+      샘플 퀴즈로 미리보기 중입니다. API 키를 설정하면 실제 자료 기반 퀴즈를 생성할 수 있어요.
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h2 style="margin:0;">퀴즈 편집</h2>
+      <div class="question-actions no-print">
+        <button class="btn-secondary" id="back-to-input-btn" data-testid="back-to-input-btn">자료 다시 입력</button>
+        <button class="btn-secondary" id="save-quiz-btn" data-testid="save-quiz-btn">저장하기</button>
+        <button class="btn-secondary" id="print-btn" data-testid="print-btn">인쇄하기</button>
+        <button class="btn-primary" id="start-solve-btn" data-testid="start-solve-btn">풀이 시작</button>
+      </div>
+    </div>
+    <div id="question-list" data-testid="question-list"></div>
+  </section>
+
+</main>
+
+<!-- API 키 모달 -->
+<div class="modal-overlay hidden" id="apikey-modal" data-testid="apikey-modal">
+  <div class="modal-panel">
+    <h2 style="margin-top:0;">Gemini API 키 입력</h2>
+    <p style="color:var(--muted);font-size:14px;">키가 없어도 샘플 퀴즈로 체험할 수 있어요. 브라우저에만 저장되며 서버로 전송되지 않습니다.</p>
+    <div class="field">
+      <label for="apikey-input">API 키</label>
+      <input type="password" id="apikey-input" data-testid="apikey-input" placeholder="AIza..." />
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn-secondary" id="apikey-close-btn" data-testid="apikey-close-btn">닫기</button>
+      <button class="btn-primary" id="apikey-save-btn" data-testid="apikey-save-btn">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 저장 제목 모달 -->
+<div class="modal-overlay hidden" id="save-modal" data-testid="save-modal">
+  <div class="modal-panel">
+    <h2 style="margin-top:0;">퀴즈 저장</h2>
+    <div class="field">
+      <label for="save-title-input">퀴즈 제목</label>
+      <input type="text" id="save-title-input" data-testid="save-title-input" placeholder="예: 3단원 소화 기관 퀴즈" />
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn-secondary" id="save-cancel-btn" data-testid="save-cancel-btn">취소</button>
+      <button class="btn-primary" id="save-confirm-btn" data-testid="save-confirm-btn">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 저장된 퀴즈 목록 패널 -->
+<div id="saved-panel" class="hidden" data-testid="saved-panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+    <h2 style="margin:0;font-size:18px;">저장된 퀴즈</h2>
+    <button class="icon-btn" id="saved-panel-close-btn" data-testid="saved-panel-close-btn" aria-label="닫기">✕</button>
+  </div>
+  <div id="saved-list" data-testid="saved-list"></div>
+</div>
+
+<!-- 풀이 모드 오버레이 -->
+<div id="solve-overlay" class="hidden no-print" data-testid="solve-overlay">
+  <button class="btn-ghost" id="solve-close-btn" data-testid="solve-close-btn" style="align-self:flex-end;margin-bottom:12px;">✕ 종료</button>
+  <div class="solve-card">
+    <div class="solve-progress" id="solve-progress" data-testid="solve-progress"></div>
+    <div class="solve-prompt" id="solve-prompt" data-testid="solve-prompt"></div>
+    <div class="solve-choices" id="solve-choices" data-testid="solve-choices"></div>
+    <button class="btn-secondary" id="solve-reveal-btn" data-testid="solve-reveal-btn">정답 보기</button>
+    <div class="solve-nav">
+      <button class="btn-secondary" id="solve-prev-btn" data-testid="solve-prev-btn">이전 문제</button>
+      <button class="btn-primary" id="solve-next-btn" data-testid="solve-next-btn">다음 문제</button>
+    </div>
+  </div>
+</div>
+
+<!-- 인쇄 영역 -->
+<div id="print-area"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY_APIKEY = "quizmaker_apikey";
+  var STORAGE_KEY_SETS = "quizmaker_sets";
+  var GEMINI_MODEL = "gemini-2.5-flash";
+
+  var SAMPLE_SOURCE_TEXT = "우리 몸은 음식을 소화하기 위해 입, 식도, 위, 작은창자, 큰창자를 순서대로 거칩니다. " +
+    "입에서는 이로 음식을 잘게 부수고 침이 섞여 소화를 돕습니다. 식도는 음식을 위로 이동시키는 통로입니다. " +
+    "위에서는 소화액이 나와 음식을 잘게 분해합니다. 작은창자에서는 영양소가 몸속으로 흡수되고, " +
+    "큰창자에서는 물이 흡수되고 남은 찌꺼기는 항문을 통해 배출됩니다.";
+
+  var FALLBACK_QUIZ = {
+    title: "우리 몸의 소화 기관 (샘플)",
+    sourceExcerpt: SAMPLE_SOURCE_TEXT.slice(0, 200),
+    questions: [
+      { id: cryptoId(), type: "mcq", prompt: "음식물이 소화 기관을 지나가는 순서로 알맞은 것은?",
+        choices: ["입-식도-위-작은창자-큰창자", "입-위-식도-작은창자-큰창자", "식도-입-위-큰창자-작은창자", "입-작은창자-위-식도-큰창자"],
+        answer: "입-식도-위-작은창자-큰창자", explanation: "음식물은 입, 식도, 위, 작은창자, 큰창자 순서로 이동합니다." },
+      { id: cryptoId(), type: "ox", prompt: "위에서는 소화액이 나와 음식을 잘게 분해한다.", choices: ["O","X"], answer: "O",
+        explanation: "위에서는 소화액이 분비되어 음식을 분해합니다." },
+      { id: cryptoId(), type: "ox", prompt: "큰창자에서는 영양소가 흡수된다.", choices: ["O","X"], answer: "X",
+        explanation: "영양소는 작은창자에서 흡수되고, 큰창자에서는 물이 흡수됩니다." },
+      { id: cryptoId(), type: "mcq", prompt: "영양소가 몸속으로 흡수되는 곳은 어디인가요?",
+        choices: ["식도", "위", "작은창자", "큰창자"], answer: "작은창자",
+        explanation: "작은창자에서 영양소가 흡수됩니다." },
+      { id: cryptoId(), type: "short", prompt: "음식물이 위에서 소화된 뒤 영양소가 흡수되는 소화 기관의 이름은?",
+        choices: null, answer: "작은창자", explanation: "작은창자에서 영양소가 흡수됩니다." }
+    ]
+  };
+
+  function cryptoId(){
+    if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+    return "id-" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+
+  // ---- 전역 상태 ----
+  window.sourceText = "";
+  window.currentQuiz = null;
+  window.savedSets = [];
+  window.currentScreen = "input";
+  window.solveIndex = 0;
+  window.solveRevealed = false;
+  window.usedFallback = false;
+
+  function loadSavedSets(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY_SETS);
+      window.savedSets = raw ? JSON.parse(raw) : [];
+    }catch(e){ window.savedSets = []; }
+  }
+
+  function persistSavedSets(){
+    localStorage.setItem(STORAGE_KEY_SETS, JSON.stringify(window.savedSets));
+  }
+
+  function getApiKey(){
+    return localStorage.getItem(STORAGE_KEY_APIKEY) || "";
+  }
+
+  // ---- 화면 전환 ----
+  function setScreen(screenId){
+    window.currentScreen = screenId;
+    document.querySelectorAll(".screen").forEach(function(el){
+      el.classList.toggle("active", el.id === "screen-" + screenId);
+    });
+  }
+
+  // ---- 텍스트 추출 ----
+  function extractTextFromFile(file){
+    var ext = file.name.split(".").pop().toLowerCase();
+    if (ext === "txt") {
+      return file.text();
+    }
+    if (ext === "pdf") {
+      return file.arrayBuffer().then(function(buf){
+        return window.pdfjsLib.getDocument({ data: buf }).promise.then(function(pdf){
+          var pagePromises = [];
+          for (var i = 1; i <= pdf.numPages; i++) {
+            pagePromises.push(pdf.getPage(i).then(function(page){
+              return page.getTextContent().then(function(content){
+                return content.items.map(function(it){ return it.str; }).join(" ");
+              });
+            }));
+          }
+          return Promise.all(pagePromises).then(function(pages){ return pages.join("\n"); });
+        });
+      });
+    }
+    return Promise.reject(new Error("지원하지 않는 파일 형식입니다."));
+  }
+
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+
+  // ---- Gemini 호출 ----
+  function buildPrompt(sourceText, options){
+    return "당신은 초등학교 교사를 돕는 퀴즈 출제자입니다. 아래 [자료]에 나온 내용만 근거로 삼아 문제를 출제하세요. " +
+      "자료에 없는 내용은 절대 만들어내지 마세요.\n\n[자료]\n" + sourceText + "\n\n" +
+      "조건: 문제 개수 " + options.count + "개, 허용 유형 " + options.types.join(",") + ", 난이도 " + options.difficulty + ".\n" +
+      "다음 JSON 스키마로만 응답하세요: " +
+      '{"title": string, "questions": [{"type": "mcq"|"ox"|"short", "prompt": string, "choices": string[]|null, "answer": string, "explanation": string}]}' +
+      " mcq는 choices 4개, ox는 choices [\"O\",\"X\"], short는 choices null 입니다.";
+  }
+
+  function callGeminiGenerateQuiz(sourceText, options){
+    var apiKey = getApiKey();
+    if (!apiKey) return Promise.reject(new Error("NO_API_KEY"));
+    var url = "https://generativelanguage.googleapis.com/v1beta/models/" + GEMINI_MODEL +
+      ":generateContent?key=" + encodeURIComponent(apiKey);
+    var body = {
+      contents: [{ parts: [{ text: buildPrompt(sourceText, options) }] }],
+      generationConfig: { responseMimeType: "application/json" }
+    };
+    return fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function(res){
+      if (!res.ok) throw new Error("API_ERROR_" + res.status);
+      return res.json();
+    }).then(function(data){
+      var text = data.candidates[0].content.parts[0].text;
+      var parsed = JSON.parse(text);
+      parsed.questions.forEach(function(q){ q.id = cryptoId(); });
+      return parsed;
+    });
+  }
+
+  function getFallbackQuiz(){
+    var clone = JSON.parse(JSON.stringify(FALLBACK_QUIZ));
+    clone.questions.forEach(function(q){ q.id = cryptoId(); });
+    return clone;
+  }
+
+  // ---- 퀴즈 생성 진입점 ----
+  function generateQuiz(){
+    var textarea = document.getElementById("source-textarea");
+    var text = (window.sourceText || textarea.value || "").trim();
+    var types = Array.prototype.slice.call(document.querySelectorAll('.type-options input[type=checkbox]:checked'))
+      .map(function(cb){ return cb.value; });
+    if (types.length === 0) types = ["mcq"];
+    var options = {
+      count: parseInt(document.getElementById("quiz-count-select").value, 10),
+      types: types,
+      difficulty: document.getElementById("quiz-difficulty-select").value
+    };
+
+    var genBtn = document.getElementById("generate-btn");
+    genBtn.disabled = true;
+    genBtn.textContent = "생성 중...";
+
+    var finish = function(quiz, usedFallback){
+      window.usedFallback = usedFallback;
+      window.currentQuiz = quiz;
+      document.getElementById("fallback-banner").classList.toggle("hidden", !usedFallback);
+      genBtn.disabled = false;
+      genBtn.textContent = "퀴즈 생성하기";
+      setScreen("edit");
+      renderQuestionList();
+    };
+
+    if (text.length < 20) {
+      finish(getFallbackQuiz(), true);
+      return;
+    }
+
+    callGeminiGenerateQuiz(text, options)
+      .then(function(quiz){ finish(quiz, false); })
+      .catch(function(){ finish(getFallbackQuiz(), true); });
+  }
+
+  // ---- 퀴즈 편집 렌더 ----
+  function renderQuestionList(){
+    var quiz = window.currentQuiz;
+    var list = document.getElementById("question-list");
+    list.innerHTML = "";
+    if (!quiz) return;
+    quiz.questions.forEach(function(q, i){
+      var card = document.createElement("div");
+      card.className = "card question-card";
+      card.setAttribute("data-testid", "question-card-" + i);
+
+      var head = document.createElement("div");
+      head.className = "question-card-head";
+      var badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = q.type === "mcq" ? "객관식" : (q.type === "ox" ? "OX" : "단답형");
+      head.appendChild(badge);
+
+      var actions = document.createElement("div");
+      actions.className = "question-actions";
+      actions.innerHTML =
+        '<button class="icon-btn" data-testid="question-moveup-btn-' + i + '" aria-label="위로 이동">↑</button>' +
+        '<button class="icon-btn" data-testid="question-movedown-btn-' + i + '" aria-label="아래로 이동">↓</button>' +
+        '<button class="icon-btn" data-testid="question-delete-btn-' + i + '" aria-label="문항 삭제">✕</button>';
+      head.appendChild(actions);
+      card.appendChild(head);
+
+      var promptInput = document.createElement("textarea");
+      promptInput.setAttribute("data-testid", "question-prompt-input-" + i);
+      promptInput.style.minHeight = "60px";
+      promptInput.value = q.prompt;
+      card.appendChild(promptInput);
+      list.appendChild(card);
+
+      actions.querySelector('[data-testid="question-delete-btn-' + i + '"]').addEventListener("click", function(){
+        quiz.questions.splice(i, 1);
+        renderQuestionList();
+      });
+      actions.querySelector('[data-testid="question-moveup-btn-' + i + '"]').addEventListener("click", function(){
+        if (i > 0) {
+          var tmp = quiz.questions[i - 1];
+          quiz.questions[i - 1] = quiz.questions[i];
+          quiz.questions[i] = tmp;
+          renderQuestionList();
+        }
+      });
+      actions.querySelector('[data-testid="question-movedown-btn-' + i + '"]').addEventListener("click", function(){
+        if (i < quiz.questions.length - 1) {
+          var tmp2 = quiz.questions[i + 1];
+          quiz.questions[i + 1] = quiz.questions[i];
+          quiz.questions[i] = tmp2;
+          renderQuestionList();
+        }
+      });
+      promptInput.addEventListener("input", function(){ q.prompt = promptInput.value; });
+    });
+  }
+
+  // ---- 풀이 모드 ----
+  function startSolve(){
+    if (!window.currentQuiz || window.currentQuiz.questions.length === 0) return;
+    window.solveIndex = 0;
+    window.solveRevealed = false;
+    document.getElementById("solve-overlay").classList.remove("hidden");
+    document.getElementById("screen-edit").setAttribute("inert", "");
+    renderSolveQuestion();
+  }
+
+  function renderSolveQuestion(){
+    var quiz = window.currentQuiz;
+    var q = quiz.questions[window.solveIndex];
+    document.getElementById("solve-progress").textContent = (window.solveIndex + 1) + " / " + quiz.questions.length;
+    document.getElementById("solve-prompt").textContent = q.prompt;
+    var choicesEl = document.getElementById("solve-choices");
+    choicesEl.innerHTML = "";
+    if (q.choices) {
+      q.choices.forEach(function(c){
+        var div = document.createElement("div");
+        div.className = "solve-choice";
+        if (window.solveRevealed && c === q.answer) div.classList.add("correct");
+        div.textContent = c;
+        choicesEl.appendChild(div);
+      });
+    } else if (window.solveRevealed) {
+      var ansDiv = document.createElement("div");
+      ansDiv.className = "solve-choice correct";
+      ansDiv.textContent = "정답: " + q.answer;
+      choicesEl.appendChild(ansDiv);
+    }
+    document.getElementById("solve-prev-btn").disabled = window.solveIndex === 0;
+  }
+
+  function gotoQuestion(index){
+    var quiz = window.currentQuiz;
+    if (!quiz) return;
+    if (index < 0) index = 0;
+    if (index > quiz.questions.length - 1) index = quiz.questions.length - 1;
+    window.solveIndex = index;
+    window.solveRevealed = false;
+    renderSolveQuestion();
+  }
+
+  // ---- 저장/불러오기 ----
+  function saveCurrentQuiz(title){
+    if (!window.currentQuiz) return;
+    var set = {
+      id: cryptoId(),
+      title: title || window.currentQuiz.title || "제목 없음",
+      createdAt: new Date().toISOString(),
+      sourceExcerpt: window.currentQuiz.sourceExcerpt || "",
+      questions: window.currentQuiz.questions
+    };
+    window.savedSets.unshift(set);
+    persistSavedSets();
+    renderSavedList();
+    return set;
+  }
+
+  function loadQuiz(id){
+    var set = window.savedSets.filter(function(s){ return s.id === id; })[0];
+    if (!set) return;
+    window.currentQuiz = JSON.parse(JSON.stringify(set));
+    setScreen("edit");
+    renderQuestionList();
+    document.getElementById("saved-panel").classList.add("hidden");
+  }
+
+  function deleteQuiz(id){
+    window.savedSets = window.savedSets.filter(function(s){ return s.id !== id; });
+    persistSavedSets();
+    renderSavedList();
+  }
+
+  function renderSavedList(){
+    var listEl = document.getElementById("saved-list");
+    listEl.innerHTML = "";
+    if (window.savedSets.length === 0) {
+      listEl.innerHTML = '<p style="color:var(--muted);font-size:14px;">저장된 퀴즈가 없습니다.</p>';
+      return;
+    }
+    window.savedSets.forEach(function(s){
+      var item = document.createElement("div");
+      item.className = "saved-item";
+      item.setAttribute("data-testid", "saved-item-" + s.id);
+      item.innerHTML =
+        '<div class="saved-item-title">' + escapeHtml(s.title) + '</div>' +
+        '<div class="saved-item-meta">' + s.questions.length + '문항 · ' + new Date(s.createdAt).toLocaleDateString("ko-KR") + '</div>' +
+        '<div style="display:flex;gap:6px;">' +
+        '<button class="btn-secondary" data-testid="saved-item-load-' + s.id + '" style="flex:1;padding:6px 10px;">불러오기</button>' +
+        '<button class="btn-danger" data-testid="saved-item-delete-' + s.id + '" style="padding:6px 10px;">삭제</button>' +
+        '</div>';
+      listEl.appendChild(item);
+      item.querySelector('[data-testid="saved-item-load-' + s.id + '"]').addEventListener("click", function(){ loadQuiz(s.id); });
+      item.querySelector('[data-testid="saved-item-delete-' + s.id + '"]').addEventListener("click", function(){ deleteQuiz(s.id); });
+    });
+  }
+
+  function escapeHtml(str){
+    var div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // ---- 인쇄 ----
+  function printQuiz(){
+    var quiz = window.currentQuiz;
+    if (!quiz) return;
+    var area = document.getElementById("print-area");
+    var html = '<h1>' + escapeHtml(quiz.title || "퀴즈") + '</h1><ol>';
+    quiz.questions.forEach(function(q){
+      html += '<li style="margin-bottom:14px;">' + escapeHtml(q.prompt);
+      if (q.choices) {
+        html += '<ul>';
+        q.choices.forEach(function(c){ html += '<li>' + escapeHtml(c) + '</li>'; });
+        html += '</ul>';
+      }
+      html += '</li>';
+    });
+    html += '</ol>';
+    html += '<div class="answer-sheet"><h1>정답지</h1><ol>';
+    quiz.questions.forEach(function(q){
+      html += '<li>' + escapeHtml(q.answer) + '</li>';
+    });
+    html += '</ol></div>';
+    area.innerHTML = html;
+    window.print();
+  }
+
+  // ---- API 키 모달 ----
+  function updateApiKeyBadge(){
+    var badge = document.getElementById("apikey-badge");
+    badge.textContent = getApiKey() ? "API 키 설정됨" : "API 키 미설정";
+  }
+
+  // ---- 이벤트 바인딩 ----
+  function bindEvents(){
+    document.getElementById("source-textarea").addEventListener("input", function(e){
+      window.sourceText = e.target.value;
+    });
+    document.getElementById("file-upload-input").addEventListener("change", function(e){
+      var file = e.target.files[0];
+      if (!file) return;
+      extractTextFromFile(file).then(function(text){
+        window.sourceText = text;
+        document.getElementById("source-textarea").value = text;
+      }).catch(function(err){
+        alert("파일을 읽는 중 문제가 발생했습니다: " + err.message);
+      });
+    });
+    document.getElementById("generate-btn").addEventListener("click", generateQuiz);
+    document.getElementById("back-to-input-btn").addEventListener("click", function(){ setScreen("input"); });
+    document.getElementById("start-solve-btn").addEventListener("click", startSolve);
+    document.getElementById("print-btn").addEventListener("click", printQuiz);
+
+    document.getElementById("apikey-badge").addEventListener("click", function(){
+      document.getElementById("apikey-input").value = getApiKey();
+      document.getElementById("apikey-modal").classList.remove("hidden");
+    });
+    document.getElementById("apikey-close-btn").addEventListener("click", function(){
+      document.getElementById("apikey-modal").classList.add("hidden");
+    });
+    document.getElementById("apikey-save-btn").addEventListener("click", function(){
+      var val = document.getElementById("apikey-input").value.trim();
+      localStorage.setItem(STORAGE_KEY_APIKEY, val);
+      updateApiKeyBadge();
+      document.getElementById("apikey-modal").classList.add("hidden");
+    });
+
+    document.getElementById("save-quiz-btn").addEventListener("click", function(){
+      document.getElementById("save-title-input").value = (window.currentQuiz && window.currentQuiz.title) || "";
+      document.getElementById("save-modal").classList.remove("hidden");
+    });
+    document.getElementById("save-cancel-btn").addEventListener("click", function(){
+      document.getElementById("save-modal").classList.add("hidden");
+    });
+    document.getElementById("save-confirm-btn").addEventListener("click", function(){
+      var title = document.getElementById("save-title-input").value.trim();
+      saveCurrentQuiz(title);
+      document.getElementById("save-modal").classList.add("hidden");
+    });
+
+    document.getElementById("saved-list-btn").addEventListener("click", function(){
+      renderSavedList();
+      document.getElementById("saved-panel").classList.remove("hidden");
+    });
+    document.getElementById("saved-panel-close-btn").addEventListener("click", function(){
+      document.getElementById("saved-panel").classList.add("hidden");
+    });
+
+    document.getElementById("solve-reveal-btn").addEventListener("click", function(){
+      window.solveRevealed = true;
+      renderSolveQuestion();
+    });
+    document.getElementById("solve-next-btn").addEventListener("click", function(){ gotoQuestion(window.solveIndex + 1); });
+    document.getElementById("solve-prev-btn").addEventListener("click", function(){ gotoQuestion(window.solveIndex - 1); });
+    document.getElementById("solve-close-btn").addEventListener("click", function(){
+      document.getElementById("solve-overlay").classList.add("hidden");
+      document.getElementById("screen-edit").removeAttribute("inert");
+    });
+  }
+
+  // ---- 테스트용 전역 헬퍼 ----
+  window.__setSourceText = function(text){
+    window.sourceText = text;
+    document.getElementById("source-textarea").value = text;
+  };
+  window.__triggerFallbackQuiz = function(){
+    var quiz = getFallbackQuiz();
+    window.currentQuiz = quiz;
+    window.usedFallback = true;
+    document.getElementById("fallback-banner").classList.remove("hidden");
+    setScreen("edit");
+    renderQuestionList();
+    return quiz;
+  };
+  window.__setQuiz = function(quizObject){
+    window.currentQuiz = quizObject;
+    setScreen("edit");
+    renderQuestionList();
+  };
+  window.__getState = function(){
+    return {
+      screen: window.currentScreen,
+      currentQuiz: window.currentQuiz,
+      savedSets: window.savedSets,
+      sourceText: window.sourceText
+    };
+  };
+  window.__startSolve = function(){ startSolve(); };
+  window.__gotoQuestion = function(index){ gotoQuestion(index); };
+  window.__saveCurrentQuiz = function(title){ return saveCurrentQuiz(title); };
+  window.__setScreen = function(screenId){ setScreen(screenId); };
+
+  // ---- 초기화 ----
+  function init(){
+    loadSavedSets();
+    updateApiKeyBadge();
+    bindEvents();
+    setScreen("input");
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
+</script>
+</body>
+</html>

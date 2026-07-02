@@ -1,0 +1,12 @@
+{
+  "name": "day-051-quiz-maker-rag",
+  "version": "1.0.0",
+  "description": "만능 퀴즈 메이커 (RAG) - 100일 바이브코딩 Day 51",
+  "private": true,
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1"
+  }
+}
